@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="az">
 <head>
-<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026112419;window.ZS_APP="sa";(function(){
+<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026120101;window.ZS_APP="sa";(function(){
 /* installed app (phone APK / Windows): if a newer version was downloaded with "Yenilə", run that one instead of the built-in file */
 var K="zsupd."+ZS_APP;try{var L=location;if(!(L.protocol==="file:"||window.Capacitor||(L.hostname==="localhost"&&!L.port)))return;
 if(/[?&]zsorig=1/.test(L.search)||sessionStorage.getItem(K+".off"))return;var v=+localStorage.getItem(K+".v")||0;
@@ -1045,6 +1045,7 @@ function saHandle(db,u,action,p){
       var n=saNum(l.qty);if(kind!=="adj"&&n<=0)saErr("qty",{name:it.name});sum[it.id]=(sum[it.id]||0)+n});
     Object.keys(sum).forEach(function(id){var it=itemById(id),n=sum[id];
       if(kind==="out"){if(n>st2[id].q+1e-9)saErr("nostock",{name:it.name,have:st2[id].q});
+        if(!rem&&n>st2[id].a+1e-9)saErr("reserved",{name:it.name,have:st2[id].q,res:st2[id].r,av:Math.max(0,st2[id].a)});
         if(rem&&(!rem[id]||n>rem[id].left+1e-9))saErr("overquote",{name:it.name,left:rem[id]?rem[id].left:0})}
       if(kind==="adj"&&st2[id].q+n<-1e-9)saErr("nostock",{name:it.name,have:st2[id].q})});
     var date=saStr(p.date,10)||new Date(now).toISOString().slice(0,10),made=[];
@@ -1654,7 +1655,7 @@ function demoDb(){const now=Date.now(),db={items:[],moves:[],quotes:[],settings:
 
 /* ================= server API ================= */
 const ERR={nothing:"Hesaba salınacaq servis yoxdur (artıq hesablanıb və ya silinib)",amount:"Məbləği yazın",date:"Tarixi yazın",svcfrom:"Ayarlarda svcFrom tarixi yanlışdır (2026-10-11 kimi yazın)",client:"Müştərinin adını yazın",svcsheet:"Servis Jurnalının cədvəl linki yazılmayıb və ya açılmır (Ayarlar)",invno:"Qaimə nömrəsini yazın",supplier:"Təchizatçının adını yazın",dupinv:d=>`${d.no} nömrəli qaimə artıq daxil edilib`,invitem:d=>`Kataloqda olmayan mal: ${d.name}`,notapproved:"Qaimə hələ mühasib tərəfindən təsdiqlənməyib",forbidden:"Bu əməliyyat sizin rolunuz üçün icazəli deyil",locked:"Təhvil verilmiş təklif dəyişdirilə bilməz",code:"Malın kodunu yazın",name:"Malın adını yazın",
-  dupcode:"Bu kod və adla mal artıq var (eyni kodla fərqli adlı mal yaratmaq olar)",nopw:"Əvvəlcə Ayarlarda silmə şifrəsini təyin edin",badpw:"Silmə şifrəsi yanlışdır",nostock:d=>`Anbarda kifayət qədər yoxdur: ${d.name} (qalıq ${qf(d.have)})`,billmulti:d=>"Bu hesabat "+(d.no||"")+" aylıq hesabında başqa hesabatlarla birlikdədir — əvvəlcə oradan çıxarın",overquote:d=>`${d.name}: ${d.q?d.q+" — ":""}tələbdən artıq vermək olmaz, qalan ${qf(d.left)}`,
+  dupcode:"Bu kod və adla mal artıq var (eyni kodla fərqli adlı mal yaratmaq olar)",nopw:"Əvvəlcə Ayarlarda silmə şifrəsini təyin edin",badpw:"Silmə şifrəsi yanlışdır",nostock:d=>`Anbarda kifayət qədər yoxdur: ${d.name} (qalıq ${qf(d.have)})`,reserved:d=>`${d.name}: anbarda ${qf(d.have)}, onun ${qf(d.res)} qəbul edilmiş təkliflər üçün rezervdədir — məxaric edilə bilən ${qf(d.av)}. Rezerv olunmuş mal təklifə bağlı verilir`,billmulti:d=>"Bu hesabat "+(d.no||"")+" aylıq hesabında başqa hesabatlarla birlikdədir — əvvəlcə oradan çıxarın",overquote:d=>`${d.name}: ${d.q?d.q+" — ":""}tələbdən artıq vermək olmaz, qalan ${qf(d.left)}`,
   notaccepted:"Təklif hələ qəbul edilməyib",note:"Düzəliş üçün səbəbi yazın",empty:"Ən azı bir sətir doldurun",service:d=>`${d.name} xidmətdir — anbarda saxlanmır`,
   qty:d=>`${d.name}: say müsbət olmalıdır`,auth:"API açarı yanlışdır və ya istifadəçi deaktivdir",nocontract:"Bu müştəri üçün aktiv müqavilə tapılmadı",toolarge:"Sənəd çox böyükdür (sətir və ya təsvir çoxdur) — bölün",notfound:"Tapılmadı",conflict:"Bu sənəd başqa cihazda dəyişdirilib",kind:"Yanlış əməliyyat növü"};
 function errMsg(e){if(!e||!e.server)return "Server cavab vermir"+(e&&e.message?" ("+(e.name==="AbortError"?"60 san. gözlənildi":e.message==="bad_response"?"ünvan yanlışdır — Ayarlarda server ünvanını yoxlayın":e.message)+")":"");if(e.data&&e.data.error==="busy")return "Server məşğuldur — bir azdan yenə cəhd ediləcək";const c=(e.data&&e.data.error)||e.message,f=ERR[c];return typeof f==="function"?f(e.data||{}):f||("Server xətası: "+c)}
@@ -2182,7 +2183,7 @@ const qKind=s=>s.kind||(s.svc?"svc":"sale");
 const objPerOf=(c,o)=>saObjPer(c,o);
 const lastOfBucket=(mon,per)=>{const mo=+mon.slice(5,7)-1;return per==="m"||(per==="q"&&mo%3===2)||(per==="h"&&mo%6===5)||(per==="y"&&mo===11)};
 /* one bill for several service documents: either every document's own lines (each device separately) or one line exactly as on the e-invoice (qaimə) */
-function svcBillDlg(list,mon,title){const S=state.settings||{},vr=saNum(S.vat)||18,sum=list.reduce((a,s)=>a+saNum(s.net!==undefined?s.net:s.total),0),nd=list.reduce((a,s)=>a+(saNum(s.n)||1),0);
+function svcBillDlg(list,mon,title){const S=state.settings||{},vr=(S.vat===undefined||S.vat===null||S.vat==="")?18:saNum(S.vat),sum=list.reduce((a,s)=>a+saNum(s.net!==undefined?s.net:s.total),0),nd=list.reduce((a,s)=>a+(saNum(s.n)||1),0);
   const L1=LS.get("sa.oneLine")||{};const ov=document.createElement("div");ov.className="syncov";ov.setAttribute("role","dialog");
   ov.innerHTML=`<div class="card"><h3>${esc(title)}</h3><p class="note" style="margin:0 0 8px">Seçilən: <b>${list.length}</b> servis sənədi · təxminən <b>${nd}</b> cihaz · sənədlərin cəmi ${AZN(sum)} (ƏDV-siz)</p>
    <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="radio" name="sbm" value="lines" style="width:18px;height:18px;min-height:0;margin:2px 0 0"><span><b>Hər cihaz ayrıca sətir</b><br><span class="note">Servis sənədlərindəki sətirlər və qiymətlər hesaba köçürülür.</span></span></label>
@@ -2438,7 +2439,7 @@ function bindShort(q){const si=$("#sIssue");if(si)si.onclick=async()=>{await flu
     const R=shortRows(q),I=itemsById();R.forEach(x=>{let give=x.iss;q.lines.forEach(l=>{if(l.itemId!==x.id||saLineType(l,I)!=="mal")return;const take=Math.min(saNum(l.qty),give);give-=take;l.qty=saR2(take)})});
     q.lines=q.lines.filter(l=>!(l.itemId&&saLineType(l,I)==="mal"&&saNum(l.qty)<=0));q.hist=(q.hist||[]).slice(-39);q.hist.push({at:Date.now(),by:state.me.name,st:"reduced"});
     toast("Saylar faktiki verilənə endirildi — məbləğ yenidən hesablandı");markDirty();flush().then(()=>{if(state.remote[q.id])Object.assign(state.remote[q.id],saSummary(q),{pending:true});renderQuote()})}}
-function setStatusLocal(q,st){if(q.status===st)return;q.status=st;q.hist=(q.hist||[]).slice(-39);q.hist.push({at:Date.now(),by:state.me.name,st});markDirty();flush().then(()=>{if(state.remote[q.id])Object.assign(state.remote[q.id],saSummary(q),{pending:true});renderQuote()})}
+function setStatusLocal(q,st){if(q.status===st)return;q.status=st;if(st==="accepted"){try{const it=itemsById(),nd=saQuoteNeed(q,it),w=[];Object.keys(nd).forEach(id=>{const sk=stk(id);if(nd[id]>sk.a+1e-9)w.push("• "+(it[id]?it[id].name:id)+": lazım "+qf(nd[id])+", mövcud "+qf(Math.max(0,sk.a))+" (anbarda "+qf(sk.q)+", başqa təkliflərə rezerv "+qf(sk.r)+")")});if(w.length)setTimeout(()=>alert("Diqqət — anbarda kifayət qədər mal yoxdur:\n\n"+w.join("\n")+"\n\nTəklif qəbul edildi və mal rezerv olundu, amma çatmayan hissə üçün alış lazımdır."),80)}catch(e){}}q.hist=(q.hist||[]).slice(-39);q.hist.push({at:Date.now(),by:state.me.name,st});markDirty();flush().then(()=>{if(state.remote[q.id])Object.assign(state.remote[q.id],saSummary(q),{pending:true});renderQuote()})}
 function bindProg(q){$$("[data-go]").forEach(b=>b.onclick=()=>setStatusLocal(q,b.dataset.go));bindShort(q);
   const pi=$("#pIssue");if(pi)pi.onclick=async()=>{await flush();go("move",{kind:"out",quoteId:q.id})};
   $$("[data-xd]").forEach(b=>b.onclick=()=>{const l=q.lines[+b.dataset.xd];if(!l)return;if(l.done)delete l.done;else l.done={at:Date.now(),by:state.me.name};markDirty();flush().then(renderQuote)});
@@ -3571,7 +3572,7 @@ function invLineHTML(l,i,I){const it=l.itemId?I[l.itemId]:null,sum=saR2(saNum(l.
       ${sc&&imp?`<label class="f"><span>Qiymət, ${esc(imp.cur)} (invoys)</span><input class="num" inputmode="decimal" data-k="fprice" value="${saNum(l.fprice)?qf(l.fprice):""}"></label>`:sc?`<label class="f"><span>Qiymət, ₼ (ƏDV-siz)</span><input class="num" inputmode="decimal" data-k="price" value="${qf(l.price)}"></label>`:""}
       <div class="note money" style="align-self:end;padding-bottom:12px;text-align:right" data-sum>${sc&&imp?`maya ${money(l.price)} ₼/əd · ${money(sum)} ₼`:sc?money(sum)+(saNum(l.vat)?" + ƏDV "+money(l.vat):""):""}</div></div></div>`}
 function bindInvLines(v){$$("#invLines .lcard").forEach(c=>{const i=+c.dataset.i,l=v.lines[i];
-  c.querySelectorAll("[data-k]").forEach(el=>el.oninput=()=>{l[el.dataset.k]=saNum(el.value);if(v.imp){impRefresh(v);return}if(el.dataset.k!=="qty"||true){const s=saR2(saNum(l.qty)*saNum(l.price));if(l.vat&&l.price)l.vat=saR2(s*0.18);c.querySelector("[data-sum]").textContent=money(s)+(saNum(l.vat)?" + ƏDV "+money(l.vat):"")}
+  c.querySelectorAll("[data-k]").forEach(el=>el.oninput=()=>{l[el.dataset.k]=saNum(el.value);if(v.imp){impRefresh(v);return}if(el.dataset.k!=="qty"||true){const s=saR2(saNum(l.qty)*saNum(l.price));if(l.vat&&l.price)l.vat=saR2(s*((state.settings.vat===undefined||state.settings.vat===null||state.settings.vat==="")?18:saNum(state.settings.vat))/100);c.querySelector("[data-sum]").textContent=money(s)+(saNum(l.vat)?" + ƏDV "+money(l.vat):"")}
     /* keep the Yekun card (and the comparison with the PDF total) in step */
     const T=saInvTotals(v),box=$("#invTot");if(box){const b=box.querySelectorAll(".tot b");if(b.length>=4){b[1].textContent=AZN(T.net);b[2].textContent=AZN(T.vat);b[3].textContent=AZN(T.total)}
       if(b[4]&&v.pdfTotal!=null)b[4].style.color=`var(--${Math.abs(v.pdfTotal-T.total)<0.05?"ok":"bad"})`}});
