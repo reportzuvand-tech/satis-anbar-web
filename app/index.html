@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="az">
 <head>
-<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026120101;window.ZS_APP="sa";(function(){
+<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026120201;window.ZS_APP="sa";(function(){
 /* installed app (phone APK / Windows): if a newer version was downloaded with "Yenilə", run that one instead of the built-in file */
 var K="zsupd."+ZS_APP;try{var L=location;if(!(L.protocol==="file:"||window.Capacitor||(L.hostname==="localhost"&&!L.port)))return;
 if(/[?&]zsorig=1/.test(L.search)||sessionStorage.getItem(K+".off"))return;var v=+localStorage.getItem(K+".v")||0;
@@ -5753,6 +5753,66 @@ window.zsTxt=function(pdf,W,cv,y,hh,x0,y0,wm){try{
     const tw=pdf.getTextWidth(w.s),target=w.w*sc*k,cs=w.s.length>1?Math.max(-0.3,Math.min(0.35,(target-tw)/(w.s.length-1))):0;
     pdf.text(w.s+" ",x0+w.l*sc*k,y0+(w.t*sc-y)*k+hmm*0.8,{renderingMode:"invisible",charSpace:cs})}
   }catch(e){}};
+})();
+</script>
+<script>
+/* ZUVAND Təklif kataloqu ilə akkumulyator rəflərinin ikitərəfli əlaqəsi (ZUVAND Təklif sinxron serveri: 127.0.0.1:8790) */
+(function(){
+var API="http://127.0.0.1:8790/api",LSK="zb.state",RK=/(\d{1,3})\s*[x×*]\s*(?:12\s*V\s*)?(\d{1,3})\s*Ah/i,RW=/cabinet|kabinet|kabin|rack|rəf|şkaf|skaf|kobin/i,DM=/(\d{3,4})\s*[x×*]\s*(\d{3,4})\s*[x×*]\s*(\d{3,4})/,busy=0;
+var ld=function(){try{return JSON.parse(localStorage.getItem(LSK))||{}}catch(e){return {}}},sv=function(s){try{localStorage.setItem(LSK,JSON.stringify(s))}catch(e){}};
+var post=async function(b){var c=new AbortController(),t=setTimeout(function(){c.abort()},4000);try{var r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(b),signal:c.signal,cache:"no-store"}),j=await r.json();if(!j.ok)throw new Error(j.error);return j}finally{clearTimeout(t)}};
+var rackOf=function(it){if(!it||it.active===false)return null;var n=String(it.name||""),m=RK.exec(n);if(!m||!RW.test(n+" "+(it.cat||"")))return null;return {slots:+m[1],ah:+m[2]}};
+var dimOf=function(s){var m=DM.exec(String(s||""));return m?m[1]+"×"+m[2]+"×"+m[3]:""};
+var setDim=function(desc,dim){desc=String(desc||"");if(!dim)return desc;if(DM.test(desc))return desc.replace(DM,dim.replace(/×/g,"×"));return (desc?desc+"\n":"")+"Ölçü (E×D×H): "+dim+" mm"};
+var r2=function(x){return Math.round((+x||0)*100)/100};
+var nn=function(x){return String(x||"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"")};
+var CATS={part:1,accessory:1,service:1};
+async function run(){
+  if(busy||document.hidden)return;
+  try{if(typeof state==="undefined"||!state||!Array.isArray(state.items)||typeof can!=="function"||typeof localSaveItem!=="function"||!can("editItem"))return}catch(e){return}
+  busy=1;
+  try{
+    var st=ld();st.map=st.map||{};st.tk=st.tk||{};st.gone=st.gone||{};
+    var ok=function(v){return v&&CATS[v.cat]&&!v.svc};
+    var apply=function(r){(r.items||[]).forEach(function(x){if(x.c!=="products")return;if(x.del||!ok(x.v))delete st.tk[x.id];else st.tk[x.id]={mt:x.mt,v:x.v}});(r.rejected||[]).forEach(function(x){if(!x.del&&ok(x.v))st.tk[x.id]={mt:x.mt,v:x.v}});if(r.rev!=null)st.rev=r.rev};
+    apply(await post({action:"sync",since:st.rev||0,first:false,changes:[],dev:"Satış və Anbar"}));
+    var priced=can("setPrice"),changes=[],used={},now=Date.now(),nSA=0,nTK=0,saIds={};
+    var azn=function(v){return !v.cur||v.cur==="AZN"};
+    var tkPrice=function(v){return r2(v.salePrice||(+v.cost||0)*(+v.markup||1))};
+    var sigSA=function(it){return [String(it.name||"").trim(),String(it.code||"").trim(),String(it.unit||"").trim(),priced?r2(it.price):0,priced?r2(it.cost):0,dimOf(it.desc)].join("|")};
+    var sigTK=function(v){var pa=priced&&azn(v);return [String(v.name||"").trim(),String(v.code||"").trim(),String(v.unit||"").trim(),pa?tkPrice(v):0,pa?r2(v.cost):0,String(v.rackDim||"").trim()].join("|")};
+    var rackX=function(v,it){var rk=rackOf(it);if(rk){v.cat="accessory";v.isRack="1";v.rackAh=rk.ah;v.rackSlots=rk.slots;v.rackDim=dimOf(it.desc)}return v};
+    var mkTK=function(it,base){var v=Object.assign(base?{}:{id:"sa-"+it.id,cat:rackOf(it)?"accessory":it.svc?"service":"part",grp:it.cat||"",cur:"AZN",cost:0,markup:1,salePrice:0,lead:it.svc?"":"Stock",stockQty:"",specs:[],datasheets:[]},base||{},{name:String(it.name).trim(),code:String(it.code||"").trim(),unit:it.unit||(base&&base.unit)||"ədəd",updated:today(),mt:now});
+      if(priced&&azn(v)){v.cur="AZN";v.cost=r2(it.cost);v.salePrice=r2(it.price);v.markup=1}return rackX(v,it)};
+    var linked=function(tid){for(var k in st.map)if(st.map[k].tid===tid)return true;return false};
+    var tkIds=Object.keys(st.tk);
+    var findTK=function(it){var free=tkIds.filter(function(id){return !used[id]&&!linked(id)});
+      var n=nn(it.name),f=free.find(function(id){return nn(st.tk[id].v.name)===n});if(f)return f;
+      var c=nn(it.code);if(c){var cs=free.filter(function(id){return nn(st.tk[id].v.code)===c}),sa=state.items.filter(function(x){return x.active!==false&&nn(x.code)===c});if(cs.length===1&&sa.length===1)return cs[0]}
+      var rk=rackOf(it);if(rk)return free.find(function(id){var v=st.tk[id].v;return String(v.isRack)==="1"&&+v.rackSlots===rk.slots&&+v.rackAh===rk.ah});return null};
+    state.items.slice().forEach(function(it){if(it.active===false||!String(it.name||"").trim())return;saIds[it.id]=1;
+      var lk=st.map[it.id],tk=lk&&st.tk[lk.tid];
+      if(!tk){var f=findTK(it);if(f){lk=st.map[it.id]={tid:f,h:""};tk=st.tk[f]}}
+      if(tk){used[lk.tid]=1;var a=sigSA(it),b=sigTK(tk.v);if(a===b){lk.h=a;return}
+        var dir;if(!lk.h)dir=(r2(it.price)>0||!tkPrice(tk.v))?"sa":"tk";else{var ca=a!==lk.h,cb=b!==lk.h;dir=ca&&!cb?"sa":cb&&!ca?"tk":((+it.updatedAt||0)>=tk.mt?"sa":"tk")}
+        if(dir==="sa"){var v=mkTK(it,tk.v);changes.push({c:"products",id:lk.tid,mt:now,v:v});st.tk[lk.tid]={mt:now,v:v};lk.h=a;nTK++}
+        else{var v2=tk.v,o=Object.assign({},it,{name:v2.name||it.name,code:v2.code||it.code,unit:v2.unit||it.unit,desc:setDim(it.desc,v2.rackDim)});if(priced&&azn(v2)){o.price=tkPrice(v2);o.cost=r2(v2.cost)}
+          if(!localSaveItem(o,it,true)){lk.h=sigTK(v2);nSA++}}
+      }else{var v3=mkTK(it);changes.push({c:"products",id:v3.id,mt:now,v:v3});st.tk[v3.id]={mt:now,v:v3};st.map[it.id]={tid:v3.id,h:sigSA(it)};nTK++}
+    });
+    Object.keys(st.map).forEach(function(sid){if(!saIds[sid])st.gone[st.map[sid].tid]=1});
+    if(priced)Object.keys(st.tk).forEach(function(id){if(used[id]||linked(id)||st.gone[id])return;var v=st.tk[id].v;if(!azn(v))return;var pr=tkPrice(v);if(!(pr>0||r2(v.cost)>0))return;
+      var o={name:v.name,code:v.code||"",unit:v.unit||"ədəd",cat:v.grp||(String(v.isRack)==="1"?"Akkumulyator rəfi":v.cat==="service"?"Xidmət":""),svc:v.cat==="service"||String(v.isRack)==="1",active:true,desc:v.rackDim?"Ölçü (E×D×H): "+v.rackDim+" mm":"",price:pr,cost:r2(v.cost)};
+      if(!String(o.name||"").trim())return;
+      if(!localSaveItem(o,null,true)){var ni=state.items.find(function(i){return i.id===localSaveItem.lastId});if(ni){st.map[ni.id]={tid:id,h:sigSA(ni)};nSA++;
+        if(!String(v.code||"").trim()&&ni.code){var v4=Object.assign({},v,{code:ni.code,mt:now});changes.push({c:"products",id:id,mt:now,v:v4});st.tk[id]={mt:now,v:v4};st.map[ni.id].h=sigSA(ni)}}}});
+    if(changes.length)apply(await post({action:"sync",since:st.rev||0,changes:changes,dev:"Satış və Anbar"}));
+    sv(st);
+    if((nSA||nTK)&&typeof toast==="function")toast("Kataloq Təklif proqramı ilə uyğunlaşdırıldı"+(nSA?" · Satış və Anbar: "+nSA:"")+(nTK?" · Təklif: "+nTK:""));
+  }catch(e){}finally{busy=0}
+}
+window.ZB={run:run};
+setTimeout(run,9000);setInterval(run,30000);document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(run,1500)});
 })();
 </script>
 </body>
