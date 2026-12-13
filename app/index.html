@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="az">
 <head>
-<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026120201;window.ZS_APP="sa";(function(){
+<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026121301;window.ZS_APP="sa";(function(){
 /* installed app (phone APK / Windows): if a newer version was downloaded with "Yenilə", run that one instead of the built-in file */
 var K="zsupd."+ZS_APP;try{var L=location;if(!(L.protocol==="file:"||window.Capacitor||(L.hostname==="localhost"&&!L.port)))return;
 if(/[?&]zsorig=1/.test(L.search)||sessionStorage.getItem(K+".off"))return;var v=+localStorage.getItem(K+".v")||0;
@@ -5815,5 +5815,34 @@ window.ZB={run:run};
 setTimeout(run,9000);setInterval(run,30000);document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(run,1500)});
 })();
 </script>
+<script>/* ZUVAND — datalist əvəzi: telefonda (APK/WebView) da toxunanda təklif siyahısı açılır */
+(function(){
+  const box=document.createElement("div");box.className="dlpop";box.hidden=true;let cur=null,opts=[];
+  const st=document.createElement("style");st.textContent=".dlpop{position:fixed;z-index:99999;background:var(--card,#fff);color:inherit;border:1px solid var(--line,#ccd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:260px;overflow:auto;padding:4px}.dlpop[hidden]{display:none}.dlpop button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;font-size:15px;padding:10px 12px;border-radius:6px;cursor:pointer;min-height:40px}.dlpop button:hover,.dlpop button:active{background:rgba(37,99,235,.12)}";
+  document.head.appendChild(st);
+  const listOf=inp=>{const id=inp.dataset.dl;const dl=id&&document.getElementById(id);return dl?[...dl.options].map(o=>o.value).filter(Boolean):[]};
+  const place=()=>{if(!cur||!document.body.contains(cur)){hide();return}const r=cur.getBoundingClientRect();const H=Math.min(260,box.scrollHeight||260);
+    const below=window.innerHeight-r.bottom;box.style.left=Math.max(4,r.left)+"px";box.style.width=Math.max(160,r.width)+"px";
+    if(below<H+8&&r.top>below){box.style.top="";box.style.bottom=(window.innerHeight-r.top+2)+"px"}else{box.style.bottom="";box.style.top=(r.bottom+2)+"px"}};
+  const draw=()=>{if(!cur)return;const q=cur.value.trim().toLocaleLowerCase("az");const all=listOf(cur);
+    opts=all.filter(v=>!q||v.toLocaleLowerCase("az").includes(q)).filter(v=>v.toLocaleLowerCase("az")!==q).slice(0,60);
+    if(!opts.length){box.hidden=true;return}
+    box.innerHTML=opts.map((v,i)=>`<button type="button" data-i="${i}"></button>`).join("");box.querySelectorAll("button").forEach((b,i)=>b.textContent=opts[i]);
+    box.hidden=false;place()};
+  const hide=()=>{box.hidden=true;cur=null};
+  const pick=v=>{const inp=cur;if(!inp)return;inp.value=v;hide();inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))};
+  box.addEventListener("pointerdown",e=>{e.preventDefault();const b=e.target.closest("button");if(b)pick(opts[+b.dataset.i])});
+  box.addEventListener("mousedown",e=>e.preventDefault());
+  const enh=inp=>{if(inp.dataset.dl)return;const id=inp.getAttribute("list");if(!id)return;inp.dataset.dl=id;inp.removeAttribute("list");inp.setAttribute("autocomplete","off")};
+  const scan=root=>{(root.querySelectorAll?root:document).querySelectorAll("input[list]").forEach(enh)};
+  document.addEventListener("focusin",e=>{const t=e.target;if(t&&t.tagName==="INPUT"){if(t.getAttribute("list"))enh(t);if(t.dataset.dl){cur=t;draw()}}});
+  document.addEventListener("click",e=>{const t=e.target;if(t&&t.tagName==="INPUT"&&t.dataset.dl){cur=t;draw()}},true);
+  document.addEventListener("input",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.dl&&t===cur)draw()});
+  document.addEventListener("focusout",e=>{if(e.target===cur)setTimeout(()=>{if(document.activeElement!==cur)hide()},150)});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!box.hidden)hide()});
+  window.addEventListener("resize",place);document.addEventListener("scroll",()=>{if(!box.hidden)place()},true);
+  const go=()=>{document.body.appendChild(box);scan(document);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches&&n.matches("input[list]"))enh(n);else if(n.querySelector)scan(n)}}).observe(document.body,{childList:true,subtree:true})};
+  if(document.body)go();else document.addEventListener("DOMContentLoaded",go);
+})();</script>
 </body>
 </html>
