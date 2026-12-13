@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="az">
 <head>
-<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026121301;window.ZS_APP="sa";(function(){
+<script>/*ZSUPD-BOOT*/window.ZS_BUILD=2026121302;window.ZS_APP="sa";(function(){
 /* installed app (phone APK / Windows): if a newer version was downloaded with "Yenilə", run that one instead of the built-in file */
 var K="zsupd."+ZS_APP;try{var L=location;if(!(L.protocol==="file:"||window.Capacitor||(L.hostname==="localhost"&&!L.port)))return;
 if(/[?&]zsorig=1/.test(L.search)||sessionStorage.getItem(K+".off"))return;var v=+localStorage.getItem(K+".v")||0;
@@ -16,7 +16,8 @@ if(x&&x.v===v&&x.html&&x.html.indexOf("ZS_BUILD="+v+";")>0&&x.html.indexOf('ZS_A
 window.ZSUPD=(function(){
   const RAW="https://raw.githubusercontent.com/reportzuvand-tech/";
   const SRC={ups:["ups-servis/main/www/","version.json"],sa:["satis-anbar-web/main/app/","version.json"],zs:["zuvand-servis/main/","version.json"],zssa:["zuvand-servis/main/","version.json"]};
-  let O=null,info=null,busy=false;
+  let O=null,info=null,busy=false,pend=false;
+  const safe=()=>{try{const st=(typeof state!=="undefined"&&state)||{};if(st.dirty||(st.pending&&st.pending.size))return false;if(["edit","quote","item","contract","invoice","expense","customer","move","svcbill","teklifprog"].includes(st.view))return false;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;if(document.querySelector(".tplov,.zsSecOv,.zsPop,.modal,dialog[open]"))return false;return true}catch(e){return false}};
   const app=()=>window.ZS_APP||"",cur=()=>+window.ZS_BUILD||0,K=s=>"zsupd."+app()+"."+s;
   const LSg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSs=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
   const L=location,packaged=()=>L.protocol==="file:"||!!window.Capacitor||(L.hostname==="localhost"&&!L.port);
@@ -35,10 +36,10 @@ window.ZSUPD=(function(){
       else return null;
       info.at=Date.now();LSs(K("seen"),String(info.latest));
       const newer=m==="hub"?info.latest>info.hubCur:info.latest>cur();
-      if(newer&&silent)toast("Yeni versiya var ("+fmtV(info.latest)+") — Ayarlar → “Yeniləmə” → “Yenilə”",9000);
+      if(newer&&silent&&m==="app"){setTimeout(()=>apply(true),0)}else if(newer&&silent)toast("Yeni versiya var ("+fmtV(info.latest)+") — Ayarlar → “Yeniləmə” → “Yenilə”",9000);
       return info}catch(e){if(!silent)toast("Yeniləməni yoxlamaq alınmadı: "+(e&&e.message||e)+" (internet?)");return null}finally{if(document.getElementById("updCard"))card()}}
   /* download and switch to the new version */
-  async function apply(){if(busy)return;busy=true;const msg=t=>{const e=document.getElementById("updMsg");if(e)e.textContent=t};
+  async function apply(auto){if(busy)return;busy=true;const msg=t=>{const e=document.getElementById("updMsg");if(e)e.textContent=t};
     try{const m=mode();
       if(m==="hub"){msg("Hub yenilənir…");const r=await hubCall("upd_apply");msg("Hub yeniləndi ("+fmtV(r.v)+") — yenidən başlayır…");
         let n=0;const wait=async()=>{n++;try{const s=await fetch(L.origin+"/status?t="+Date.now(),{cache:"no-store"});if(s.ok&&n>2){L.reload();return}}catch(e){}if(n<40)setTimeout(wait,1500);else msg("Hub cavab vermir — Hub-ı əl ilə başladın")};setTimeout(wait,2500);return}
@@ -48,7 +49,7 @@ window.ZSUPD=(function(){
         if(html.indexOf("ZS_BUILD="+v+";")<0||html.indexOf('ZS_APP="'+a+'"')<0)throw new Error("yüklənən fayl yoxlamadan keçmədi");got.push([a,html])}
       await idb(st=>{got.forEach(([a,html])=>st.put({v,html,at:Date.now()},a))});
       got.forEach(([a])=>{LSs("zsupd."+a+".v",String(v));try{sessionStorage.removeItem("zsupd."+a+".off")}catch(e){}});
-      msg("Yeni versiya quraşdırıldı — proqram yenidən açılır…");setTimeout(()=>L.reload(),900)}
+      msg("Yeni versiya quraşdırıldı — proqram yenidən açılır…");if(auto){pend=true;if(safe())setTimeout(()=>L.reload(),900);else toast("Proqramın yeni versiyası yükləndi ("+fmtV(v)+") — işinizi bitirib ana səhifəyə qayıdanda özü tətbiq olunacaq",8000)}else setTimeout(()=>L.reload(),900)}
     catch(e){msg("Yeniləmə alınmadı: "+(e&&e.message||e));toast("Yeniləmə alınmadı: "+(e&&e.message||e))}finally{busy=false}}
   async function revert(){const a=Object.keys(SRC).filter(k=>SRC[k][0]===(SRC[app()]||[])[0]);try{await idb(st=>{a.forEach(k=>st.delete(k))})}catch(e){}a.forEach(k=>LSs("zsupd."+k+".v",null));L.reload()}
   function card(){const main=document.getElementById("main");if(!main||!O)return;const m=mode(),old=document.getElementById("updCard");
@@ -70,7 +71,11 @@ window.ZSUPD=(function(){
     if(g("updRev"))g("updRev").onclick=()=>revert();
     if(g("updReload"))g("updReload").onclick=async()=>{try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}L.reload()}}
   function init(o){O=o;const m=mode();if(m!=="app"&&m!=="hub")return;
-    const last=+LSg(K("chk"))||0;if(Date.now()-last>6*3600e3)setTimeout(()=>{if(navigator.onLine===false)return;if(m==="hub"&&!O.isAdmin())return;LSs(K("chk"),String(Date.now()));check(true)},20000)}
+    const go=()=>{if(navigator.onLine===false||busy)return;if(m==="hub"&&!O.isAdmin())return;const last=+LSg(K("chk"))||0;if(Date.now()-last<(m==="app"?20*60e3:6*3600e3))return;LSs(K("chk"),String(Date.now()));check(true)};
+    /* phones / Windows: new versions are fetched by themselves (no button needed); applied when nothing is being edited */
+    setTimeout(()=>{if(m==="app")LSs(K("chk"),null);go()},15000);setInterval(go,10*60e3);
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")return;if(pend&&safe()){L.reload();return}setTimeout(go,3000)});
+    setInterval(()=>{if(pend&&safe()&&document.visibilityState==="visible")L.reload()},60e3)}
   return {init,card,check,apply,revert,mode}})();
 </script>
 <script>/* ZUVAND — təhlükəsizlik: proqram kilidi (PIN), fəaliyyət jurnalı, zavod sıfırlaması (parol ilə).
